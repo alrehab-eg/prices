@@ -1,0 +1,49 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>كتالوج مؤسسة الرحاب</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet"><style>
+*{box-sizing:border-box}body{margin:0;background:#060a16;color:#eef2ff;font-family:Cairo,Tahoma,sans-serif;padding-bottom:90px}
+header{text-align:center;padding:28px 12px;background:radial-gradient(circle at 50% 0,#1b3a86,#060a16 75%)}header img{width:100px;border-radius:24px;box-shadow:0 0 40px #f58c1488}h1{margin:10px 0 0;font-weight:900}
+.tools{position:sticky;top:0;background:#060a16ee;padding:10px;z-index:2;text-align:center}input,button{font:inherit;color:#fff;background:#121b36;border:1px solid #2b3a66;border-radius:40px;padding:8px 16px}button{cursor:pointer}.on{background:#f58c14;color:#111;border-color:#f58c14}
+#q{width:min(100%,460px)}nav{display:flex;gap:8px;overflow-x:auto;margin-top:8px;justify-content:safe center}nav button{white-space:nowrap}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;padding:14px;max-width:1100px;margin:auto}
+article{background:linear-gradient(160deg,#131e3f,#0c1328);border:1px solid #25345f;border-radius:22px;padding:14px;animation:up .4s both;transition:.25s}article:hover{border-color:#f58c14;transform:translateY(-4px)}@keyframes up{from{opacity:0;transform:translateY(15px)}}
+article img{width:100%;height:230px;object-fit:contain;cursor:zoom-in}h3{margin:8px 0 0}small{color:#9aa8cc}
+.row{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#080e20;border-radius:14px;padding:6px 10px;margin-top:8px}.row b{color:#ffb255;font-size:1.15rem}.row button{padding:2px 14px}
+#cart{position:fixed;bottom:0;inset-inline:0;background:#0f1936;border-top:2px solid #f58c14;padding:12px;display:none;justify-content:center;gap:10px;align-items:center;flex-wrap:wrap;z-index:3}
+#send{background:#1fae55}footer{text-align:center;padding:24px;color:#9aa8cc}a{color:#ffb255}
+#zoom{position:fixed;inset:0;background:#000e;display:none;align-items:center;justify-content:center;z-index:4}#zoom img{max-width:95%;max-height:90%}
+</style></head><body>
+<header><img src="images/logo.jpg" alt="الرحاب"><h1>مؤسسة الرحاب</h1><small>كتالوج وأسعار المنظفات (بالجنيه)</small></header>
+<div class="tools"><input id="q" placeholder="🔍 ابحث عن صنف…"><nav id="nav"></nav><div id="msg"></div></div>
+<main id="m"></main>
+<div id="cart"><span id="sum"></span><button id="send">إرسال الطلب واتساب</button><button id="clear">مسح</button></div>
+<footer>19 شارع شتا - الدائري - الخصوص - القليوبية<br><a href="tel:01127431144">01127431144</a></footer>
+<div id="zoom"><img alt=""></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let rows=[],cat='الكل';const cart={};
+function load(buf){
+ const wb=XLSX.read(buf);
+ rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}).map(r=>({cat:String(r['القسم']).trim(),n:String(r['الصنف']).trim(),kg:r['الوزن (كيلو)'],price:Number(r['السعر']),info:r['الوصف'],img:String(r['اسم ملف الصورة']).trim(),ok:String(r['متاح؟']).trim()!='لا'})).filter(r=>r.n&&r.price>0&&r.ok);
+ $('#msg').textContent='';draw();
+}
+function draw(){
+ $('#nav').innerHTML=['الكل',...new Set(rows.map(r=>r.cat))].map(c=>`<button class="${c==cat?'on':''}">${esc(c)}</button>`).join('');
+ const q=$('#q').value.trim(),g={};
+ rows.forEach((r,i)=>{if((cat=='الكل'||r.cat==cat)&&(r.n+r.info).includes(q))(g[r.cat+'|'+r.n]??=[]).push([r,i])});
+ $('#m').innerHTML=Object.values(g).map(a=>{const r=a[0][0];return `<article>${r.img?`<img loading="lazy" src="images/${encodeURIComponent(r.img)}" alt="${esc(r.n)}">`:''}<h3>${esc(r.n)}</h3><small>${esc(r.info)}</small>${a.map(([x,i])=>`<div class="row"><span>${esc(x.kg)} كيلو</span><b>${x.price} ج</b><span><button data-i="${i}" data-d="1">+</button> ${cart[i]||0} <button data-i="${i}" data-d="-1">−</button></span></div>`).join('')}</article>`}).join('');
+ const k=Object.keys(cart);$('#cart').style.display=k.length?'flex':'none';
+ $('#sum').textContent=`عدد القطع: ${k.reduce((s,i)=>s+cart[i],0)} | الإجمالي: ${k.reduce((s,i)=>s+cart[i]*rows[i].price,0)} ج`;
+}
+$('#q').oninput=draw;
+$('#nav').onclick=e=>{if(e.target.tagName=='BUTTON'){cat=e.target.textContent;draw()}};
+$('#m').onclick=e=>{const t=e.target;if(t.tagName=='IMG'){$('#zoom img').src=t.src;$('#zoom').style.display='flex'}
+ if(t.dataset.i){const i=t.dataset.i,n=(cart[i]||0)+ +t.dataset.d;if(n>0)cart[i]=n;else delete cart[i];draw()}};
+$('#zoom').onclick=()=>$('#zoom').style.display='none';
+$('#clear').onclick=()=>{for(const i in cart)delete cart[i];draw()};
+$('#send').onclick=()=>{const t=Object.keys(cart).map(i=>`${rows[i].n} ${rows[i].kg} كيلو × ${cart[i]}`).join('\n');open('https://wa.me/201127431144?text='+encodeURIComponent('طلب جديد:\n'+t+'\n'+$('#sum').textContent))};
+fetch('prices.xlsx?t='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(load).catch(()=>{
+ $('#msg').innerHTML='<p>للتجربة على جهازك اختار ملف prices.xlsx</p><input type="file" id="f" accept=".xlsx">';
+ $('#f').onchange=async e=>load(await e.target.files[0].arrayBuffer());
+});
+</script></body></html>
